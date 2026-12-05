@@ -270,6 +270,16 @@ if grep -q '^ static int thaw_super_locked' "$SUSFS_PATCH" \
 fi
 
 patch -p1 < "$SUSFS_PATCH" || true
+
+# susfs4ksu 2026-12-05 的重构（58c8f25）在 scripts/kallsyms.c 的
+# is_ignored_symbol() 里用 p 遍历 ksu_susfs_prefixes，却漏了 p 的声明，
+# HOSTCC scripts/kallsyms 直接报 use of undeclared identifier 'p'。
+# 仅在该写法存在时补声明，幂等。
+if [ -f scripts/kallsyms.c ] \
+  && grep -qF 'for (p = ksu_susfs_prefixes; *p; p++)' scripts/kallsyms.c; then
+  sed -i 's/for (p = ksu_susfs_prefixes; \*p; p++)/for (const char * const *p = ksu_susfs_prefixes; *p; p++)/' scripts/kallsyms.c
+  echo "kallsyms.c: 已补 ksu_susfs_prefixes 遍历变量声明（susfs4ksu 58c8f25 缺声明）"
+fi
 # SELinux 访问序列（/selinux/access 的 avd.seqno）由上游 KernelSU 的
 # selinux_hide 自行处理（selinux_hide.c 里 avd_seqno = 1、selinux_hide_arm64.c 里
 # sh_swap_seqno），这里不再改 SUSFS 的 susfs_security_compute_av_user。
